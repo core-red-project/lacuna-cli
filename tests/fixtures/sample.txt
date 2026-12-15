@@ -1,0 +1,7 @@
+Lacuna benchmark fixture — repeating patterns for RLE and Huffman coding.
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+{"project":"lacuna","algorithms":["rle","huffman"],"deterministic":true}
+{"project":"lacuna","algorithms":["rle","huffman"],"deterministic":true}
+{"project":"lacuna","algorithms":["rle","huffman"],"deterministic":true}

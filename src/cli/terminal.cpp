@@ -16,31 +16,40 @@
 #define FILENO fileno
 #endif
 
-namespace lacuna::utils::terminal {
+namespace lacuna::cli::terminal {
 
 namespace {
 
-constexpr const char* ANSI_RESET = "\033[0m";
-constexpr const char* ANSI_BOLD = "\033[1m";
-constexpr const char* ANSI_DIM = "\033[2m";
-constexpr const char* ANSI_RED = "\033[31m";
-constexpr const char* ANSI_GREEN = "\033[32m";
-constexpr const char* ANSI_YELLOW = "\033[33m";
-constexpr const char* ANSI_BLUE = "\033[34m";
-constexpr const char* ANSI_MAGENTA = "\033[35m";
-constexpr const char* ANSI_CYAN = "\033[36m";
-constexpr const char* ANSI_GRAY = "\033[90m";
+constexpr const char* ansi_reset = "\033[0m";
+constexpr const char* ansi_bold = "\033[1m";
+constexpr const char* ansi_dim = "\033[2m";
+constexpr const char* ansi_red = "\033[31m";
+constexpr const char* ansi_green = "\033[32m";
+constexpr const char* ansi_yellow = "\033[33m";
+constexpr const char* ansi_blue = "\033[34m";
+constexpr const char* ansi_magenta = "\033[35m";
+constexpr const char* ansi_cyan = "\033[36m";
+constexpr const char* ansi_gray = "\033[90m";
+
+bool g_color_disabled = false;
 
 std::string wrap_ansi(std::string_view code, std::string_view text, bool enabled) {
     if (!enabled || text.empty()) {
         return std::string(text);
     }
-    return std::string(code) + std::string(text) + ANSI_RESET;
+    return std::string(code) + std::string(text) + ansi_reset;
 }
 
 } // namespace
 
+void set_color_disabled(bool disabled) {
+    g_color_disabled = disabled;
+}
+
 bool is_color_enabled(const std::ostream& os) {
+    if (g_color_disabled) {
+        return false;
+    }
     const char* no_color = std::getenv("NO_COLOR");
     if (no_color && no_color[0] != '\0') {
         return false;
@@ -67,43 +76,43 @@ bool is_color_enabled(const std::ostream& os) {
 }
 
 std::string reset() {
-    return is_color_enabled() ? ANSI_RESET : "";
+    return is_color_enabled() ? ansi_reset : "";
 }
 
 std::string bold(std::string_view text) {
-    return wrap_ansi(ANSI_BOLD, text, is_color_enabled());
+    return wrap_ansi(ansi_bold, text, is_color_enabled());
 }
 
 std::string dim(std::string_view text) {
-    return wrap_ansi(ANSI_DIM, text, is_color_enabled());
+    return wrap_ansi(ansi_dim, text, is_color_enabled());
 }
 
 std::string red(std::string_view text) {
-    return wrap_ansi(ANSI_RED, text, is_color_enabled());
+    return wrap_ansi(ansi_red, text, is_color_enabled());
 }
 
 std::string green(std::string_view text) {
-    return wrap_ansi(ANSI_GREEN, text, is_color_enabled());
+    return wrap_ansi(ansi_green, text, is_color_enabled());
 }
 
 std::string yellow(std::string_view text) {
-    return wrap_ansi(ANSI_YELLOW, text, is_color_enabled());
+    return wrap_ansi(ansi_yellow, text, is_color_enabled());
 }
 
 std::string blue(std::string_view text) {
-    return wrap_ansi(ANSI_BLUE, text, is_color_enabled());
+    return wrap_ansi(ansi_blue, text, is_color_enabled());
 }
 
 std::string magenta(std::string_view text) {
-    return wrap_ansi(ANSI_MAGENTA, text, is_color_enabled());
+    return wrap_ansi(ansi_magenta, text, is_color_enabled());
 }
 
 std::string cyan(std::string_view text) {
-    return wrap_ansi(ANSI_CYAN, text, is_color_enabled());
+    return wrap_ansi(ansi_cyan, text, is_color_enabled());
 }
 
 std::string gray(std::string_view text) {
-    return wrap_ansi(ANSI_GRAY, text, is_color_enabled());
+    return wrap_ansi(ansi_gray, text, is_color_enabled());
 }
 
 std::string icon_success() {
@@ -167,8 +176,7 @@ size_t levenshtein_distance(std::string_view s1, std::string_view s2) {
     return d[len1][len2];
 }
 
-std::string find_suggestion(std::string_view input,
-                            const std::vector<std::string_view>& candidates) {
+std::string find_suggestion(std::string_view input, std::span<const std::string_view> candidates) {
     if (input.empty() || candidates.empty()) {
         return "";
     }
@@ -193,4 +201,45 @@ std::string find_suggestion(std::string_view input,
     return "";
 }
 
-} // namespace lacuna::utils::terminal
+std::string escape_json(std::string_view text) {
+    std::string out;
+    out.reserve(text.size() + 8);
+    for (unsigned char c : text) {
+        switch (c) {
+            case '"':
+                out += "\\\"";
+                break;
+            case '\\':
+                out += "\\\\";
+                break;
+            case '\b':
+                out += "\\b";
+                break;
+            case '\f':
+                out += "\\f";
+                break;
+            case '\n':
+                out += "\\n";
+                break;
+            case '\r':
+                out += "\\r";
+                break;
+            case '\t':
+                out += "\\t";
+                break;
+            default:
+                if (c < 0x20U) {
+                    constexpr std::string_view hex_digits = "0123456789abcdef";
+                    out += "\\u00";
+                    out.push_back(hex_digits[(static_cast<unsigned int>(c) >> 4U) & 0x0FU]);
+                    out.push_back(hex_digits[c & 0x0FU]);
+                } else {
+                    out.push_back(static_cast<char>(c));
+                }
+                break;
+        }
+    }
+    return out;
+}
+
+} // namespace lacuna::cli::terminal

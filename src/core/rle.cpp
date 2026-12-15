@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "io/file_io.hpp"
+
 namespace lacuna::core {
 
 bool RleCompressor::compress(std::istream& in, std::ostream& out) {
@@ -12,15 +14,20 @@ bool RleCompressor::compress(std::istream& in, std::ostream& out) {
 
     constexpr size_t buffer_size = 65536;
     std::vector<char> buffer(buffer_size);
+    std::vector<char> out_buf;
+    out_buf.reserve(buffer_size);
 
     uint8_t run_val = 0;
     uint8_t run_len = 0;
     bool has_run = false;
 
-    auto write_block = [&out](uint8_t len, uint8_t val) {
-        out.put(static_cast<char>(len));
-        out.put(static_cast<char>(val));
-        return out.good();
+    auto write_block = [&out, &out_buf](uint8_t len, uint8_t val) {
+        out_buf.push_back(static_cast<char>(len));
+        out_buf.push_back(static_cast<char>(val));
+        if (out_buf.size() >= buffer_size) {
+            return io::flush_output_buffer(out, out_buf);
+        }
+        return true;
     };
 
     while (in.read(buffer.data(), static_cast<std::streamsize>(buffer.size())) || in.gcount() > 0) {
@@ -56,7 +63,7 @@ bool RleCompressor::compress(std::istream& in, std::ostream& out) {
         }
     }
 
-    return out.good();
+    return io::flush_output_buffer(out, out_buf);
 }
 
 std::optional<uint64_t>
@@ -81,14 +88,6 @@ RleCompressor::decompress(std::istream& in, std::ostream& out, uint64_t expected
     bool has_count = false;
     uint8_t count = 0;
 
-    auto flush_out_buf = [&out, &out_buf]() {
-        if (!out_buf.empty()) {
-            out.write(out_buf.data(), static_cast<std::streamsize>(out_buf.size()));
-            out_buf.clear();
-        }
-        return out.good();
-    };
-
     while (in.read(in_buf.data(), static_cast<std::streamsize>(in_buf.size())) || in.gcount() > 0) {
         std::streamsize bytes_read = in.gcount();
         for (std::streamsize i = 0; i < bytes_read; ++i) {
@@ -102,16 +101,14 @@ RleCompressor::decompress(std::istream& in, std::ostream& out, uint64_t expected
             } else {
                 uint8_t value = byte;
 
-                if (total_decompressed + count > expected_size) {
+                if (count > expected_size - total_decompressed) {
                     return std::nullopt;
                 }
 
                 for (uint32_t c = 0; c < count; ++c) {
                     out_buf.push_back(static_cast<char>(value));
-                    if (out_buf.size() >= buffer_size) {
-                        if (!flush_out_buf()) {
-                            return std::nullopt;
-                        }
+                    if (out_buf.size() >= buffer_size && !io::flush_output_buffer(out, out_buf)) {
+                        return std::nullopt;
                     }
                 }
                 total_decompressed += count;
@@ -124,7 +121,7 @@ RleCompressor::decompress(std::istream& in, std::ostream& out, uint64_t expected
         return std::nullopt;
     }
 
-    if (!flush_out_buf()) {
+    if (!io::flush_output_buffer(out, out_buf)) {
         return std::nullopt;
     }
 

@@ -1,77 +1,52 @@
-# Lacuna — Engineering Context & Guidelines
+# Lacuna
 
-## Overview & Topology
+## Purpose
+Zero-dependency, local-first C++20 CLI binary compression utility implementing Run-Length Encoding (RLE) and bit-level Huffman coding with trial-based auto-selection.
 
-- **Project**: Lacuna (`lacuna-cli`)
-- **Topology**: **Monolithic** (single compiled C++20 CLI binary)
-- **Language**: C++20
-- **Build System**: CMake (>= 3.20) + Ninja / Make
-- **Task Runner**: `just` (root `Justfile`)
+## Topology
+**Monolithic** — single C++20 codebase (`lacuna_core` static library linked by the `lacuna` CLI executable and `unit_tests` binary), built with CMake (>= 3.21) and driven by the root `Justfile`. Supported distribution targets: Linux (`x86_64`), macOS Apple Silicon (`aarch64`), and Windows (`x86_64`).
 
-Lacuna is a zero-dependency, local-first binary data compression utility implementing Run-Length Encoding (RLE) and bit-level Huffman Coding with automated trial-based algorithm selection.
-
----
-
-## Command Surface
-
+## Commands
 All project tasks are driven through `just`:
 
-| Command | Description |
+- `just install` — configure git hooks (`core.hooksPath .githooks`) and verify required build tools
+- `just dev` — configure and build Debug with Address & UB Sanitizers (`build/dev/`)
+- `just build` — produce Release build artifacts (`build/release/`)
+- `just test` — run `ctest` (C++ unit tests + CLI integration tests)
+- `just typecheck` — compile Release target with strict warnings (`-Wall -Wextra -Wpedantic -Werror` / `/W4 /WX`)
+- `just lint` — run `clang-tidy`, `shellcheck`, `shfmt -d`, and `actionlint`
+- `just format` — format C++ sources (`clang-format -i`) and shell scripts (`shfmt -w`)
+- `just format-check` — verify C++ and shell formatting without modifying files
+- `just check` — full non-mutating quality gate (`format-check`, `lint`, `typecheck`, `test`); must pass before any commit or push
+- `just clean` — remove `build/` and temporary caches
+- `just bench` — measure CLI startup and compression latency on `tests/fixtures/sample.txt` (outside `just check`)
+
+## Where things go
+
+| What | Where |
 |---|---|
-| `just install` | Bootstrap development dependencies and git hooks |
-| `just dev` | Configure and compile in debug mode with Address & UB Sanitizers (`-fsanitize=address,undefined`) |
-| `just build` | Produce optimized release build artifact (`./build/lacuna`) |
-| `just test` | Run the complete automated test suite |
-| `just typecheck` | Perform strict compilation correctness check (`-Wall -Wextra -Werror -pedantic`) |
-| `just lint` | Run static analysis using `clang-tidy` |
-| `just format` | Automatically format all C++ sources and headers using `clang-format` |
-| `just check` | Full quality gate: `format` -> `lint` -> `typecheck` -> `test` |
-| `just clean` | Remove build directories, caches, and temporary artifacts |
+| CLI entry point & command routing | `src/main.cpp` |
+| Terminal styling, color & suggestions | `src/cli/` |
+| Compression algorithms (`RleCompressor`, `HuffmanCompressor`) | `src/core/` |
+| Binary `.lac` header & file stream I/O | `src/io/` |
+| Directory scanner & algorithm benchmarking | `src/benchmark/` |
+| Unit tests, integration tests & fixtures | `tests/` |
+| Commit validation & helper scripts | `scripts/` |
+| Git hooks (`pre-commit`, `commit-msg`) | `.githooks/` |
+| Documentation, glossary, benchmarks & banner | `docs/` |
+| CI & release workflows | `.github/workflows/` |
 
----
+(See `docs/glossary.md` for domain terms.)
 
-## Directory Structure & Component Map
+## Conventions
+- **Modern C++20**: favor RAII, value semantics, `std::string_view`, `std::span`, and `std::optional`; no raw owning pointers and no external runtime dependencies.
+- **Naming**: `lower_snake_case` for functions, variables, and namespaces; `PascalCase` for classes, structs, and enums; trailing `_` for private members; `kebab-case` for CLI subcommands and `--long-flags`.
+- **Error handling**: return explicit booleans or `std::optional` on failure; never leak file handles. Diagnostics and errors go to `stderr`; data goes to `stdout`. Exit codes: `0` success, `1` runtime failure, `2` usage error.
+- **Formatting & lint**: `.clang-format` (LLVM-based, 4 spaces, 100 columns) and `.clang-tidy` (`WarningsAsErrors: '*'`). Shell scripts follow bash 3.2 compatibility (`#!/usr/bin/env bash`, `set -euo pipefail`, `shellcheck`, `shfmt`).
+- **Git workflow**: Conventional Commits (`feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`) enforced by `.githooks/commit-msg` and CI.
 
-```
-lacuna-cli/
-├── Justfile               # Canonical task runner abstraction layer
-├── CMakeLists.txt         # Root build configuration with strict warning flags and sanitizers
-├── .clang-format          # Formatting style rules (LLVM-based)
-├── .clang-tidy            # Static analysis and modernization checks
-├── .pre-commit-config.yaml # Git hook definitions
-├── .github/workflows/     # CI/CD automation pipelines
-├── src/
-│   ├── main.cpp           # CLI routing, onboarding view, argument parsing, and command execution
-│   ├── core/
-│   │   ├── compressor.hpp # Base abstract Compressor interface
-│   │   ├── rle.hpp/.cpp   # Run-Length Encoding engine
-│   │   └── huffman.hpp/.cpp # Bit-level Huffman coding engine with canonical tree serialization
-│   └── utils/
-│       ├── file_io.hpp/.cpp # Binary stream reading/writing and .lac header serialization
-│       └── benchmark.hpp/.cpp # Directory scanner and algorithm benchmarking engine
-└── tests/
-    └── integration_test.sh # End-to-end integration and verification test suite
-```
-
----
-
-## Coding Standards & Conventions
-
-1. **Modern C++20**:
-   - Favor RAII, value semantics, `std::string_view`, `std::span`, and `std::optional`.
-   - Explicit ownership semantics (`std::unique_ptr` / stack allocations). Avoid raw pointers owning memory.
-   - Zero-cost abstractions and zero external runtime dependencies.
-
-2. **Correctness & Safety**:
-   - Strict compiler flags: `-Wall -Wextra -Werror -pedantic` (GCC/Clang) or `/W4 /WX` (MSVC).
-   - Sanitizers enabled in dev builds (`-fsanitize=address,undefined`).
-   - Comprehensive error handling: return explicit booleans or `std::optional` on failure; never leak invalid file handles.
-
-3. **Style & Formatting**:
-   - Enforced by `clang-format` (.clang-format in repository root).
-   - Clean naming: `lower_snake_case` for functions/variables/namespaces, `PascalCase` for classes/structs.
-   - Self-documenting code with meaningful identifiers.
-
-4. **Git Workflow**:
-   - Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `perf:`).
-   - Every pull request must pass the automated quality gate (`just check`).
+## Do not
+- Do not commit without `just check` passing or bypass hooks with `--no-verify`.
+- Do not edit `build/`, `.animoria/`, or generated `compile_commands.json`.
+- Do not add external runtime dependencies to `lacuna_core` or `lacuna`.
+- Do not use `git archive` exclusions or floating action/runner versions in workflows.

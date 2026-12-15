@@ -1,0 +1,9 @@
+{
+  "service": "lacuna",
+  "version": "0.1.1",
+  "algorithms": ["rle", "huffman", "auto"],
+  "defaults": {
+    "buffer_bytes": 65536,
+    "max_run_length": 255
+  }
+}
