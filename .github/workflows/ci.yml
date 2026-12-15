@@ -44,21 +44,24 @@ jobs:
       - name: Install just and lint tools
         uses: taiki-e/install-action@183e4297cca2404691e9380e1307288dced5c82a # v2.87.25
         with:
-          tool: just@1.58.0,shellcheck@0.11.0,shfmt@3.14.1,actionlint@1.7.10
-      - name: Install C++ toolchain (Linux)
+          tool: just@1.58.0,shellcheck@0.11.0,shfmt@3.14.1
+      - name: Install C++ toolchain and actionlint (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake clang clang-format clang-tidy
-      - name: Install C++ toolchain (macOS)
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.10
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Install C++ toolchain and actionlint (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install llvm
+          brew install llvm actionlint
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
-      - name: Install C++ toolchain (Windows)
+      - name: Install C++ toolchain and actionlint (Windows)
         if: runner.os == 'Windows'
         run: |
-          choco install -y llvm
+          choco install -y llvm actionlint ninja
           printf '%s\n' 'C:\Program Files\LLVM\bin' >> "$GITHUB_PATH"
+          echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
       - run: just install
       - run: just check
