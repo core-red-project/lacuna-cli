@@ -13,6 +13,8 @@ option(ENABLE_COVERAGE "Enable source-based code coverage" OFF)
 add_library(project_options INTERFACE)
 if(MSVC)
     target_compile_options(project_options INTERFACE /W4 /WX)
+    target_compile_definitions(
+        project_options INTERFACE _CRT_SECURE_NO_WARNINGS _ALLOW_COMPILER_AND_STL_VERSION_MISMATCH)
 else()
     target_compile_options(project_options INTERFACE -Wall -Wextra -Wpedantic -Werror)
     if(ENABLE_SANITIZERS)

@@ -23,8 +23,10 @@ struct ViewStreamBuf : std::streambuf {
         setg(begin, begin, begin + static_cast<std::ptrdiff_t>(view.size()));
     }
 
-    pos_type
-    seekoff(off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which) override {
+    pos_type seekoff(
+        off_type off,
+        std::ios_base::seekdir dir,
+        std::ios_base::openmode which) override { // NOLINT(bugprone-easily-swappable-parameters)
         if ((which & std::ios_base::in) == 0) {
             return {static_cast<off_type>(-1)};
         }
