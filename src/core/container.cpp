@@ -286,8 +286,7 @@ std::optional<ContainerInfo> inspect_stream(std::istream& in) {
 
         uint32_t remaining = chunk_hdr->comp_size;
         while (remaining > 0) {
-            const auto to_read =
-                static_cast<size_t>(std::min<uint32_t>(remaining, skip_buf.size()));
+            const auto to_read = std::min<size_t>(remaining, skip_buf.size());
             in.read(skip_buf.data(), static_cast<std::streamsize>(to_read));
             if (in.gcount() != static_cast<std::streamsize>(to_read)) {
                 return std::nullopt;

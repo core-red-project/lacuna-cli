@@ -125,8 +125,9 @@ package: build
     fi
     cp README.md LICENSE "$stage/"
     if [[ "$target" == *windows* ]]; then
-        (cd "$stage" && 7z a -tzip "../../dist/lacuna-${version}-${target}.zip" .) >/dev/null 2>&1 || \
-            powershell -NoProfile -Command "Compress-Archive -Path '$stage/*' -DestinationPath 'dist/lacuna-${version}-${target}.zip' -Force"
+        out_zip="$(pwd)/dist/lacuna-${version}-${target}.zip"
+        (cd "$stage" && 7z a -tzip "$out_zip" .) >/dev/null 2>&1 || \
+            powershell -NoProfile -Command "Compress-Archive -Path '$(cygpath -w "$stage")\\*' -DestinationPath '$(cygpath -w "$out_zip")' -Force"
     else
         tar -czf "dist/lacuna-${version}-${target}.tar.gz" -C "$stage" .
     fi
